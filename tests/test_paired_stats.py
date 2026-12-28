@@ -168,6 +168,25 @@ class CliIo(unittest.TestCase):
         b = ps.main([self._csv(self._data()), "--json", "--boot", "100"])
         self.assertEqual(a, b)
 
+    @unittest.skipUnless(HAVE_XLSX, "openpyxl not installed")
+    def test_xlsx_formula_cells_are_read_as_values_not_text(self):
+        import openpyxl
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Paired metrics"
+        hdr = ["Row", "Rule seconds", "OFF seconds", "Rule LLM calls", "OFF LLM calls", "Rule tokens", "OFF tokens"]
+        ws.append(hdr)
+        ws.append([0, 1.0, "=1+1", 1, 1, 10, 10])
+        fd, p = tempfile.mkstemp(suffix=".xlsx")
+        os.close(fd)
+        self.addCleanup(os.remove, p)
+        wb.save(p)
+        rows = ps.load_rows(p, "Paired metrics")
+        # A formula cell yields the value Excel last calculated, which is None in a file
+        # that was never opened in Excel, and never the formula text.
+        self.assertIsNone(rows[0]["OFF seconds"])
+
     def test_text_output_runs(self):
         import contextlib
         import io

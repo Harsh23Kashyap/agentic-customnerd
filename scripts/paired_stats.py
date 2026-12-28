@@ -44,7 +44,9 @@ def load_rows(path, sheet):
             return list(csv.DictReader(f))
     import openpyxl
 
-    ws = openpyxl.load_workbook(path, data_only=False)[sheet]
+    # data_only=True reads the value Excel last calculated for a formula cell;
+    # a cell that was never calculated comes back as None rather than a formula string.
+    ws = openpyxl.load_workbook(path, data_only=True)[sheet]
     it = ws.iter_rows(values_only=True)
     header = next(it)
     return [dict(zip(header, r)) for r in it if r and r[0] is not None]
