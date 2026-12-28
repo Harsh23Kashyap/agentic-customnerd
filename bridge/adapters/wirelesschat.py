@@ -8,10 +8,12 @@ from typing import Any, Callable, Optional
 from urllib.parse import urlparse
 
 _ARXIV_ID = re.compile(
-    r"(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v[1-9]\d*)?\Z"
+    r"(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v[1-9]\d*)?\Z",
+    re.IGNORECASE,
 )
-_ARXIV_VERSION = re.compile(r"v([1-9]\d*)\Z")
-_ARXIV_HOSTS = {"arxiv.org", "www.arxiv.org"}
+_ARXIV_VERSION = re.compile(r"v([1-9]\d*)\Z", re.IGNORECASE)
+# export.arxiv.org serves the same records and is what the arXiv API links point at.
+_ARXIV_HOSTS = {"arxiv.org", "www.arxiv.org", "export.arxiv.org"}
 
 
 def _article_version(ident: str) -> tuple[str, int]:
@@ -30,7 +32,8 @@ def _article_id(article: Any) -> str:
     url_id = None
     if url:
         parsed = urlparse(str(url))
-        if parsed.scheme not in {"http", "https"} or parsed.hostname not in _ARXIV_HOSTS:
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme not in {"http", "https"} or host not in _ARXIV_HOSTS:
             raise ValueError("WirelessChat source URL is not arXiv")
         path = parsed.path
         if not path.startswith(("/abs/", "/pdf/")):

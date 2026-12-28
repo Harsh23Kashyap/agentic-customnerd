@@ -43,6 +43,14 @@ def test_article_ids_use_arxiv_not_transcripts():
         adapter.source_id({"message_id": "m1", "PMID": "12"})
 
 
+def test_export_host_and_uppercase_ids_are_accepted():
+    adapter = WirelessChatAdapter()
+    assert adapter.source_id({"url": "https://export.arxiv.org/abs/2401.12345v2"}) == "2401.12345v2"
+    assert adapter.source_id({"url": "https://EXPORT.ARXIV.ORG/pdf/2401.12345v2.pdf"}) == "2401.12345v2"
+    assert adapter.source_id({"id": "2401.12345V2", "url": "https://arxiv.org/abs/2401.12345V2"}) == "2401.12345V2"
+    assert adapter.source_id({"url": "https://arxiv.org/abs/HEP-TH/9901001"}) == "HEP-TH/9901001"
+
+
 def test_duplicate_articles_and_progress():
     source = article()
     (rows, meta), calls = retrieve([source, dict(source)])
