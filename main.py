@@ -7,6 +7,7 @@ Reuses retrieval / relevance / synthesis from the linear pipeline via bridge/.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import queue
 import uuid
@@ -24,7 +25,7 @@ from bridge.runtime import isolated_legacy_request, LegacyRuntimeBusy
 from agent.orchestrator import build_result_object, run_agent
 from agent.state import AgentState
 from agent import llm_meter
-from sse_utils import event_generator, send_update_sync, update_queues
+from sse_utils import event_generator, get_run, register_run, send_update_sync, update_queues
 
 load_environment()
 ensure_legacy_backend()
@@ -110,6 +111,29 @@ async def sse(session_id: str = Query(default=None)):
     return EventSourceResponse(event_generator(session_id))
 
 
+@app.get("/agent/result/{session_id}")
+async def agent_result(session_id: str, wait: float = Query(default=0.0, ge=0.0, le=60.0)):
+    """Fetch a run by session id without holding the SSE stream open.
+
+    Returns status ``running`` (with the last progress update) or ``completed``
+    (with the same result object the stream ends with). ``wait`` long-polls for up
+    to that many seconds for completion. Unknown or expired sessions are a 404:
+    records are in-memory only (bounded count, one-hour TTL after completion), so
+    a 404 after a restart or a long delay means the answer is gone, not pending.
+    """
+    run = get_run(session_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="unknown or expired session_id")
+    deadline = asyncio.get_running_loop().time() + wait
+    while run["status"] == "running":
+        remaining = deadline - asyncio.get_running_loop().time()
+        if remaining <= 0:
+            break
+        await asyncio.sleep(min(0.25, remaining))
+        run = get_run(session_id) or run
+    return run
+
+
 def _run_agent_logic(
     user_query: str,
     session_id: str,
@@ -181,6 +205,7 @@ async def process_detailed_combined_query(
 
     session_id = str(uuid.uuid4())
     update_queues[session_id] = queue.Queue()
+    register_run(session_id, query=user_query)
     logger.info("Session ID: %s", session_id)
 
     executor.submit(
