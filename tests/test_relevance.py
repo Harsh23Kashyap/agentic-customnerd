@@ -90,3 +90,10 @@ def test_env_parsers_invalid(monkeypatch):
 def test_article_text_empty_and_score():
     assert rel._article_text({})==''
     assert rel.term_overlap_score('omega',{})==0.0
+
+
+def test_dedupe_keeps_articles_without_an_identity():
+    # No PMID/id/body/url: distinct title-only articles must not collapse
+    # into one shared empty-url key.
+    items = [{"title": "A"}, {"title": "B"}, {"title": "A"}, {} , {}]
+    assert rel.dedupe_articles(items) == [{"title": "A"}, {"title": "B"}, {}, {}]

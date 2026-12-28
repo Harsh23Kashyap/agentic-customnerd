@@ -250,7 +250,12 @@ def _dedupe_key(article: dict) -> str:
     if norm:
         return f"body:{norm}"
     url = article.get("answer_url") or article.get("url") or article.get("link") or ""
-    return f"url:{url}"
+    if url:
+        return f"url:{url}"
+    title = re.sub(r"\s+", " ", str(article.get("title") or article.get("question_title") or "")).strip().lower()
+    # No identity at all: return "" so dedupe_articles keeps the article
+    # instead of collapsing every such article into one shared key.
+    return f"title:{title}" if title else ""
 
 
 def dedupe_articles(articles: List[dict]) -> List[dict]:
@@ -259,8 +264,9 @@ def dedupe_articles(articles: List[dict]) -> List[dict]:
     out: List[dict] = []
     for art in articles or []:
         key = _dedupe_key(art)
-        if key in seen:
+        if key and key in seen:
             continue
-        seen.add(key)
+        if key:
+            seen.add(key)
         out.append(art)
     return out
