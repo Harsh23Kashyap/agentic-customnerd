@@ -30,3 +30,22 @@ def test_collect_caches_without_second_call(monkeypatch):
     assert one == two == [{"id": 1}]
     assert calls == [["q"]]
     assert one is not two
+
+
+def test_collect_does_not_cache_empty_result(monkeypatch):
+    calls = []
+    results = iter([[], [{"id": 1}]])
+    helper = types.ModuleType("helper_functions")
+    helper.collect_articles_with_curl_fallback = (
+        lambda fn, qs, max_date=None, **kw: calls.append(list(qs)) or next(results)
+    )
+    user = types.ModuleType("user_search_apis")
+    user.collect_articles = lambda *a, **k: []
+    monkeypatch.setitem(sys.modules, "helper_functions", helper)
+    monkeypatch.setitem(sys.modules, "user_search_apis", user)
+    monkeypatch.setattr(collect, "ensure_legacy_backend", lambda: None)
+    monkeypatch.setenv("AGENT_SEARCH_DEDUPE", "true")
+    collect.clear_search_cache()
+    assert collect.collect_with_fallback(["q"]) == []
+    assert collect.collect_with_fallback(["q"]) == [{"id": 1}]
+    assert calls == [["q"], ["q"]]
