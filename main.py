@@ -212,22 +212,20 @@ async def agent_query(
     )
 
 
-@app.post("/agent/compare_runs")
-async def agent_compare_runs(payload: dict):
-    """Diff two agent run results the caller already holds.
+@app.post("/agent/aggregate_runs")
+async def agent_aggregate_runs(payload: dict):
+    """Aggregate a batch of agent run results the caller already holds.
 
-    Body: {"before": <result>, "after": <result>} in build_result_object
-    shape. Reports answer/confidence/domain/mode changes, citations
-    kept/added/removed, retrieval and LLM-usage deltas, and trace-step
-    changes. Stateless: no run storage is required.
+    Body: {"results": [<result>, ...]} in build_result_object shape.
+    Reports empty/uncited answers, confidence/domain/mode mix, unique
+    and most-cited sources, answer lengths, and total LLM/retrieval
+    usage. Stateless: no run storage is required.
     """
-    from agent.run_compare import compare_run_results
+    from agent.run_aggregate import aggregate_run_results
 
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="JSON object body required")
-    return compare_run_results(payload.get("before"), payload.get("after"))
-
-
+    return aggregate_run_results(payload.get("results") or [])
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=DEFAULT_PORT)
