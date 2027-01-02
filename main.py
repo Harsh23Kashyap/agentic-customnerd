@@ -238,6 +238,22 @@ async def agent_query(
     )
 
 
+@app.post("/agent/compare_runs")
+async def agent_compare_runs(payload: dict):
+    """Diff two agent run results the caller already holds.
+
+    Body: {"before": <result>, "after": <result>} in build_result_object
+    shape. Reports answer/confidence/domain/mode changes, citations
+    kept/added/removed, retrieval and LLM-usage deltas, and trace-step
+    changes. Stateless: no run storage is required.
+    """
+    from agent.run_compare import compare_run_results
+
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="JSON object body required")
+    return compare_run_results(payload.get("before"), payload.get("after"))
+
+
 @app.post("/agent/aggregate_runs")
 async def agent_aggregate_runs(payload: dict):
     """Aggregate a batch of agent run results the caller already holds.
