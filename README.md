@@ -77,6 +77,24 @@ copy variables.env.template variables.env
 
 Health: `GET http://127.0.0.1:8001/health`
 
+## Fetching a result without the stream
+
+`POST /process_detailed_combined_query` (or `/agent/query`) returns a `session_id`.
+Progress and the final answer stream over `GET /sse?session_id=...`, but the run is
+also kept in memory, so scripts and reconnecting clients can poll instead:
+
+```bash
+curl http://127.0.0.1:8001/agent/result/<session_id>          # status + last progress, or the result
+curl "http://127.0.0.1:8001/agent/result/<session_id>?wait=60"  # long-poll up to 60s for completion
+```
+
+The response is `{session_id, status: running|completed, query, started_at,
+finished_at, last_progress, result}`; `result` is the same object the SSE stream
+ends with. Records are process-local only: at most 100 runs are retained (oldest
+completed evicted first) and a completed run expires one hour after finishing.
+An unknown or expired session returns 404, which after a restart means the answer
+is gone, not still pending.
+
 ## Eval (from linear backend)
 
 ```powershell
