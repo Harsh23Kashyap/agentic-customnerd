@@ -54,7 +54,10 @@ def collect_with_fallback(
         **kwargs,
     ) or []
 
-    if _dedupe_enabled():
+    # Never cache an empty result: it usually means a transient
+    # rate-limit/curl failure, and caching it would make every later
+    # identical search return [] without retrying.
+    if result and _dedupe_enabled():
         _SEARCH_CACHE[_cache_key(query_list, max_date, kwargs)] = list(result)
 
     return result
